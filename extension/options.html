@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>BloomCode capture</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        max-width: 34rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      label {
+        display: block;
+        margin-top: 1rem;
+        font-weight: 600;
+      }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        margin-top: 0.25rem;
+        padding: 0.5rem;
+        font: inherit;
+      }
+      button {
+        margin-top: 1rem;
+        padding: 0.5rem 0.9rem;
+        font: inherit;
+      }
+      .hint {
+        color: GrayText;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>BloomCode capture</h1>
+    <p>
+      After an accepted LeetCode submission, this extension asks how it went and saves your answer
+      to BloomCode, which brings the problem back for review.
+    </p>
+    <form id="form">
+      <label for="token">Capture token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" required />
+      <p class="hint">In BloomCode: Settings → Browser capture → Copy capture token.</p>
+      <label for="port">Port</label>
+      <input id="port" type="number" min="1" max="65535" required />
+      <p class="hint">4317 unless you start BloomCode on another port.</p>
+      <button>Save and test</button>
+    </form>
+    <p id="status" role="status"></p>
+    <script src="options.js"></script>
+  </body>
+</html>

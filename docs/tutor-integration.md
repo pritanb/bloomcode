@@ -86,14 +86,15 @@ Bloom decides each day's questions; with the tutor off, paused or failing, simpl
 
 **Candidates.** For each topic below target, weakest first: the most popular unseen problems within 100 of your level (or the closest ones), never above the target.
 
-**Spaced repetition of ideas, not problems.** Problems never come back by themselves, because re-solving a remembered problem tests memory, not transfer. On the usual review dates the idea returns instead:
+**Reviews, apart from the plan.** A problem you practised comes back as itself in the **Reviews due** list on the study desk, never as one of Bloom's picks:
 
-- after a struggle, as easier practice from the same topic;
-- otherwise, as a **transfer check**: a different, unseen problem with the same core idea, shown only as "Transfer check — spot the approach yourself". Bloom names same-idea problems (tags are too broad for this); the app accepts the first that is unseen, not much harder than the original and under the target. Starting it from Today hides its tags, and it counts as unseen evidence. If none qualifies, or the tutor is off, the idea comes back as visible practice in the same topic ("Two Pointers · practice after …"): only Bloom can tell which problems share an idea, so nothing else is passed off as a transfer check.
+- a struggle (not solved, or major help or the solution) brings it back the next day;
+- a solve with a small hint brings it back in 3 days;
+- a solve with no help moves it one step up the ladder of 1, 3, 7 and 14 days. A first clean solve starts at 14 days, and a clean solve at 14 days ends its reviews until you struggle with it again.
 
-Finishing a check moves the original idea's schedule on; the check problem gets none of its own. Two solo solves of an idea two weeks apart retire it. After a check, Bloom's attempt report names the shared idea.
+Review it in the app, or solve it on LeetCode and rate it with the [browser extension](extensions.md#browser-capture).
 
-**Each day.** When Today first opens, Bloom plans in the background (the plan waits for it): goals first, then weak topics and recent struggles, due checks up to about half the day, easier first. Its picks become the plan, with a one-line summary; **Re-plan** asks again for unstarted questions. If Bloom fails, the built-in rules fill the day: due checks, then the weakest topics, one problem each. In chat, Bloom proposes changes from the same candidates and due checks (each served as its different problem) — the app refuses its other picks — and nothing changes until you confirm. Problems you name yourself are proposed as asked, even ones you have done before or above your level; a redo counts as an ordinary attempt.
+**Each day.** When Today first opens, Bloom plans the new questions in the background (the plan waits for it): goals first, then weak topics and recent struggles, easier first. Its picks become the plan, with a one-line summary; **Re-plan** asks again for unstarted questions. If Bloom fails, the built-in rules fill the day: the weakest topics, one problem each. In chat, Bloom proposes changes from the same candidates — the app refuses its other picks — and nothing changes until you confirm. Problems you name yourself are proposed as asked, even ones you have done before or above your level; a redo counts as an ordinary attempt.
 
 ## What Bloom has learned
 

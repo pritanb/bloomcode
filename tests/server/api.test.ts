@@ -481,7 +481,7 @@ it('commits tutor feedback and absolute scores together, rejects unsupported rep
   });
 });
 
-it('builds a stable budgeted day, serves a due idea as a different problem, resumes across midnight and transitions assignments without fabricated attempts', async () => {
+it('builds a stable budgeted day beside the due reviews, resumes across midnight and transitions assignments without fabricated attempts', async () => {
   expect((await request('GET', '/api/dashboard')).json().plan).toBeNull();
   // An idea practised earlier and due again today, plus fresh problems in the same topic.
   const legacy = await plannable('legacy', 'Legacy');
@@ -522,13 +522,12 @@ it('builds a stable budgeted day, serves a due idea as a different problem, resu
   expect(plan.statusCode).toBe(200);
   const day = plan.json();
   expect(day.items).toHaveLength(2);
-  // The due idea comes back as a different problem from its topic: never the original.
-  // (Only Bloom names same-idea problems, so the rules label this as topic practice.)
-  expect(day.items[0]).toMatchObject({
-    reviewOf: legacy.id,
-    reason: 'Arrays & Hashing · practice after Legacy',
-  });
+  // The due problem comes back as itself in its own queue; the plan holds new questions only.
   expect(day.items.map((i: { problemId: string }) => i.problemId)).not.toContain(legacy.id);
+  expect(day.items[0].reviewOf).toBeNull();
+  expect((await request('GET', '/api/dashboard')).json().dueReviews).toMatchObject([
+    { problemId: legacy.id, due: '2026-09-16' },
+  ]);
   expect((await request('POST', '/api/daily-plan/ensure', {})).json()).toEqual(day);
   const a = (
     await request('POST', '/api/attempts', {
@@ -557,19 +556,20 @@ it('builds a stable budgeted day, serves a due idea as a different problem, resu
   );
   expect(previous.plan.items[0].status).toBe('active');
   expect(previous.activeAttempt).toBeNull();
-  // The miss moves the original idea to repair; the check problem gets no schedule of its own.
+  // The miss puts the planned problem itself on the ladder; the hand-set review is untouched.
   const reviews = (await request('GET', '/api/reviews')).json() as {
     problemId: string;
     stage: string;
     action: string;
     effectiveDate: string | null;
   }[];
-  expect(reviews.find((r) => r.problemId === legacy.id)).toMatchObject({
+  expect(reviews.find((r) => r.problemId === day.items[0].problemId)).toMatchObject({
     stage: 'repair',
     effectiveDate: '2026-09-17',
   });
-  expect(reviews.find((r) => r.problemId === day.items[0].problemId)).toMatchObject({
-    action: 'none',
+  expect(reviews.find((r) => r.problemId === legacy.id)).toMatchObject({
+    action: 'manual',
+    effectiveDate: '2026-09-16',
   });
   const swapped = (
     await request('POST', `/api/plan-items/${day.items[1].id}/disposition`, {

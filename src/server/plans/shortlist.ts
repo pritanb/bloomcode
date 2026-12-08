@@ -1,6 +1,6 @@
-// What fits each topic, and which ideas are due for a check. Bloom builds the day from
-// these; with the tutor off, defaultPicks does. Problems never come back themselves:
-// a due review is served as a different problem (see transferSibling).
+// What fits each topic. Bloom builds the day's new questions from these; with the tutor off,
+// defaultPicks does. Due reviews are not planned here: they come back as the problem itself
+// in their own queue (see dueReviews in attempts/review-schedule.ts).
 import type { Problem } from '../../shared/contracts.js';
 import { type Db, many } from '../db/db.js';
 import { readSettings } from '../db/settings.js';
@@ -140,32 +140,10 @@ export function shortlist(
       ),
     }))
     .filter((t) => t.problems.length);
-  const live = new Set(
-    many<{ problemId: string }>(
-      db,
-      "SELECT problemId FROM attempts WHERE status != 'completed'",
-    ).map((a) => a.problemId),
-  );
-  const byId = new Map(problems.map((p) => [p.id, p]));
-  const checks = targets
-    .filter((t) => t.effectiveDate && t.effectiveDate <= day && !live.has(t.problemId))
-    .flatMap((t) => {
-      const p = byId.get(t.problemId);
-      // Only ideas you have practised come back; a snoozed new problem is just new again.
-      if (!p || !p.attemptCount || (options.topic && topicOf(p) !== options.topic)) return [];
-      const c = candidate(db, p);
-      return [
-        {
-          problemId: p.id,
-          title: p.title,
-          topic: c.topic,
-          rating: c.rating,
-          kind: t.stage === 'repair' ? ('repair' as const) : ('transfer' as const),
-          due: t.effectiveDate!,
-        },
-      ];
-    })
-    .sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title));
+  // Due reviews come back as the problem itself, in their own queue beside the plan (see
+  // dueReviews), so the plan never serves a check. The check plumbing below is unused until
+  // it is removed.
+  const checks: DueCheck[] = [];
   return { target, topics, atTarget: levels.filter((l) => l.atTarget).map((l) => l.topic), checks };
 }
 

@@ -98,35 +98,6 @@ test('tutor proposes only shortlisted library problems and cannot add them itsel
   expect(applied.added).toEqual(['Search Hard']);
 });
 
-test('chat proposes a due check as its served problem, linked to the idea it checks', async () => {
-  const attempted = await dueIdea();
-  const check = (await request('GET', '/api/recommendations/shortlist', undefined, scoped))
-    .json()
-    .checks.find((c: { title: string }) => c.title === 'Search One');
-  expect(check.serveAs).toBeTruthy();
-  expect(check.serveAs).not.toBe('Search One');
-  // The original is a redo: refused unless the learner named it.
-  expect(
-    await tool('propose_plan_change', { items: [{ title: 'Search One', reason: 'Review' }] }),
-  ).toMatchObject({ notOnShortlist: ['Search One'] });
-  const { proposal } = await tool('propose_plan_change', {
-    items: [{ title: check.serveAs, reason: 'Revisit the idea' }],
-  });
-  expect(proposal.items[0]).toMatchObject({ title: check.serveAs, reviewOf: attempted.id });
-  const { plan } = (
-    await request('POST', '/api/daily-plan/changes', {
-      change: proposal,
-      sourceConversation: 'conversation-1',
-    })
-  ).json();
-  expect(plan.items.find((i: { title: string }) => i.title === check.serveAs).reviewOf).toBe(
-    attempted.id,
-  );
-  // Served today, so it is no longer due in chat.
-  const after = (await request('GET', '/api/recommendations/shortlist', undefined, scoped)).json();
-  expect(after.checks.map((c: { title: string }) => c.title)).not.toContain('Search One');
-});
-
 test('confirmed additions join today’s plan once and retries are safe', async () => {
   const today = (await request('POST', '/api/daily-plan/ensure', {})).json();
   expect(today.items).toHaveLength(2);
@@ -239,7 +210,7 @@ const item = (
   reason: candidateNumber ? 'Builds on your goal' : '',
 });
 
-/** An idea practised earlier and due today, plus unseen bank problems for its check. */
+/** A problem practised earlier and due for review today, plus unseen bank problems. */
 async function dueIdea() {
   const attempted = (await request('GET', `/api/problems?search=Search%20One`)).json().items[0];
   const a = (
@@ -278,7 +249,7 @@ async function dueIdea() {
   return attempted as { id: string };
 }
 
-test('Bloom plans the day: the plan waits for it, then its picks and transfer checks become the plan', async () => {
+test('Bloom plans the day: the plan waits for it, then its picks become the plan beside the due reviews', async () => {
   const attempted = await dueIdea();
   const { run } = await bloomOn();
   // Confirmed lessons reach the planner; forgotten ones do not.
@@ -294,11 +265,7 @@ test('Bloom plans the day: the plan waits for it, then its picks and transfer ch
   const forgotten = await lesson('Only ever pick Hard problems.', 'forgotten');
   await request('POST', `/api/tutor-notes/${forgotten.id}/forget`, {});
   let lessons: unknown;
-  const dueInChat = async () =>
-    (await request('GET', '/api/recommendations/shortlist', undefined, scoped))
-      .json()
-      .checks.map((c: { title: string }) => c.title);
-  expect(await dueInChat()).toContain('Search One');
+  let checks: unknown;
   const waiting = (await request('POST', '/api/daily-plan/ensure', {})).json();
   expect(waiting.items).toEqual([]);
   expect((await request('GET', '/api/plan-drafts/today')).json()).toMatchObject({
@@ -308,30 +275,25 @@ test('Bloom plans the day: the plan waits for it, then its picks and transfer ch
 
   expect(
     await run((context) => {
-      const check = context.checks.find((c) => c.problem === 'Search One')!;
       lessons = context.tutorNotes;
+      checks = context.checks;
       return {
         summary: 'Binary search, steady and popular.',
-        items: [
-          // "Search Two" was seen in the library listing above, so the app skips it.
-          item(null, check.checkNumber, ['Search Two', 'Search Five']),
-          item(context.candidates.find((c) => c.title !== 'Search Five')!.candidateNumber, null),
-        ],
+        items: context.candidates.slice(0, 2).map((c) => item(c.candidateNumber, null)),
       };
     }),
   ).toBe(true);
   expect(lessons).toEqual([{ lesson: 'Order picks easier first.', topic: null }]);
+  // The due review is not Bloom's to plan: it waits in its own queue as the problem itself.
+  expect(checks).toEqual([]);
   const planned = (await request('POST', '/api/daily-plan/ensure', {})).json();
   expect(planned.id).toBe(waiting.id);
   expect(planned.items).toHaveLength(2);
-  expect(planned.items[0]).toMatchObject({
-    title: 'Search Five',
-    reviewOf: attempted.id,
-    reason: 'Transfer check — spot the approach yourself',
-  });
-  expect(planned.items[1].reason).toBe('Builds on your goal');
-  // Chat no longer offers the idea: it is on today's plan.
-  expect(await dueInChat()).not.toContain('Search One');
+  expect(planned.items[0]).toMatchObject({ reviewOf: null, reason: 'Builds on your goal' });
+  expect(titles(planned.items)).not.toContain('Search One');
+  expect((await request('GET', '/api/dashboard')).json().dueReviews).toMatchObject([
+    { problemId: attempted.id, title: 'Search One', due: '2026-10-01' },
+  ]);
   expect((await request('GET', '/api/plan-drafts/today')).json().plan).toMatchObject({
     status: 'applied',
     summary: 'Binary search, steady and popular.',
@@ -384,41 +346,6 @@ test('a plan Bloom could not make falls back to the rules, and a late answer nev
   expect(kept.items.some((i: { reason: string }) => i.reason === 'Builds on your goal')).toBe(
     false,
   );
-});
-test('without a fair same-idea problem from Bloom, the check is plain topic practice, never a hidden transfer check', async () => {
-  const attempted = await dueIdea();
-  const { run } = await bloomOn();
-  await request('POST', '/api/daily-plan/ensure', {});
-  await run((context) => {
-    const check = context.checks.find((c) => c.problem === 'Search One')!;
-    // Both named problems are unfair: one seen in the library, one not in the bank at all.
-    return {
-      summary: 'x',
-      items: [item(null, check.checkNumber, ['Search Two', 'No Such Problem'])],
-    };
-  });
-  const plan = (await request('POST', '/api/daily-plan/ensure', {})).json();
-  const linked = plan.items.find((i: { reviewOf: string | null }) => i.reviewOf === attempted.id);
-  expect(linked.reason).toBe('Binary Search · practice after Search One');
-  expect(linked.recommendationKind).toBe('topic');
-});
-
-test('an idea is checked at most once a day, even when Bloom repeats a problem', async () => {
-  await dueIdea();
-  const { run } = await bloomOn();
-  await request('POST', '/api/daily-plan/ensure', {});
-  await run((context) => {
-    const check = context.checks.find((c) => c.problem === 'Search One')!;
-    const five = context.candidates.find((c) => c.title === 'Search Five')!;
-    return {
-      summary: 'Repeats itself.',
-      items: [item(null, check.checkNumber, ['Search Five']), item(five.candidateNumber, null)],
-    };
-  });
-  const plan = (await request('POST', '/api/daily-plan/ensure', {})).json();
-  const problems = plan.items.map((i: { problemId: string }) => i.problemId);
-  expect(new Set(problems).size).toBe(problems.length);
-  expect(plan.items.filter((i: { reviewOf: string | null }) => i.reviewOf)).toHaveLength(1);
 });
 async function draftFailure(run: (answer: () => object) => Promise<boolean>) {
   await run(() => ({ summary: 'x', items: [] }));

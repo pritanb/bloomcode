@@ -18,7 +18,7 @@ import {
 } from '../attempts/attempt-model.js';
 import { ApiError, conflict } from '../db/errors.js';
 import { decisions, topics } from '../topics/topic-model.js';
-import { updateTarget } from '../attempts/review-schedule.js';
+import { dueReviews, updateTarget } from '../attempts/review-schedule.js';
 import {
   type PlanRecord,
   type ItemRecord,
@@ -469,6 +469,8 @@ export function registerPlans(app: FastifyInstance, db: Db, clock: () => Date) {
           );
       return {
         plan: plan ? planView(db, plan) : null,
+        // Reviews stand apart from the plan: each is the problem itself, due again.
+        dueReviews: dueReviews(db, day),
         topics: topics(db),
         movements: decisions(db, 'WHERE d.oldScore != d.newScore ORDER BY d.rowid DESC LIMIT 20'),
         recentAttempts: attempts(db, `WHERE a.status = 'completed' ${NEWEST} LIMIT 20`).map((a) =>

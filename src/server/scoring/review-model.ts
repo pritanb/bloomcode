@@ -10,7 +10,7 @@ import {
   getAttempt,
 } from '../attempts/attempt-model.js';
 import { ApiError, conflict } from '../db/errors.js';
-import { recommendation, updateTarget } from '../attempts/review-schedule.js';
+import { recommendation, reviewTargets, updateTarget } from '../attempts/review-schedule.js';
 import { getTopic, type TopicRow } from '../topics/topic-model.js';
 export interface ReviewInput {
   version: number;
@@ -112,12 +112,13 @@ export function saveReview(db: Db, clock: () => Date, attemptId: string, b: Revi
     version: a.version + 1,
   };
   if (b.followUp) {
-    const r = recommendation(a);
+    // A follow-up changes the date only: the stage the attempt reached stays.
+    const [current] = reviewTargets(db, 'WHERE r.problemId = ?', a.problemId);
     fields.nextReviewDate = updateTarget(
       db,
       a.problemId,
       b.followUp.date,
-      r.stage,
+      current?.stage ?? recommendation(a).stage,
       b.followUp,
     ).effectiveDate;
   }

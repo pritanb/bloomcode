@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "BloomCode capture",
+  "version": "0.1.0",
+  "description": "Rate an accepted LeetCode submission and save it to BloomCode for spaced review.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://leetcode.com/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": { "default_title": "BloomCode capture options" }
+}

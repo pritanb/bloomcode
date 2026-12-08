@@ -12,6 +12,7 @@ import { defaultRecommendations } from '../../../shared/recommendations';
 import { api } from '../../app/api';
 import { TutorSettings } from './TutorSettings';
 import { TutorLessons } from './TutorLessons';
+import { BrowserCapture } from './BrowserCapture';
 import { AccentPicker } from '../../app/theme';
 import { Icon, dateLabel, ErrorNotice, Field, Loading, useAction } from '../../components/ui';
 import { FillPage, IconTile, PageHeader, Panel, ScrollRegion } from '../../components/kit';
@@ -304,6 +305,7 @@ function SettingsForm({ settings, list }: { settings: SettingsData; list: StudyL
         </Panel>
         <TutorSettings />
         <TutorLessons />
+        <BrowserCapture />
         <Panel title="Your data" icon={Database}>
           <div className="flex items-center gap-3.5 rounded-2xl bg-muted px-4 py-3.5">
             <IconTile icon={HardDriveDownload} className="bg-card" />

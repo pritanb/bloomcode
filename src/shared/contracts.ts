@@ -122,6 +122,20 @@ export interface ReviewTarget {
   version: number;
   stage: string;
 }
+/** A problem whose review has come due: it comes back as itself, apart from the daily plan. */
+export interface DueReview {
+  id: string;
+  problemId: string;
+  title: string;
+  url: string;
+  difficulty: string | null;
+  rating: { value: number; estimated: boolean } | null;
+  due: string;
+  stage: string;
+  lastAttemptAt: string | null;
+  /** The attempt in progress at this problem, if any. */
+  attemptId: string | null;
+}
 export interface PlanItem {
   recommendationKind?: 'topic' | 'refresher' | 'balanced';
   rating?: { value: number; estimated: boolean } | null;
@@ -156,6 +170,7 @@ export interface Settings {
 }
 export interface Dashboard {
   plan: DailyPlan | null;
+  dueReviews: DueReview[];
   topics: Topic[];
   movements: ScoreDecision[];
   recentAttempts: Attempt[];

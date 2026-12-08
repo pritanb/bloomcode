@@ -25,4 +25,6 @@ export default tseslint.config(
       ],
     },
   },
+  // The browser extension is plain scripts loaded by Chrome, with no build step.
+  { files: ['extension/**'], languageOptions: { globals: { chrome: 'readonly' } } },
 );
