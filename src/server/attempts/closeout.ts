@@ -82,6 +82,17 @@ export function registerCloseout(
     if (b.requestReview) reviews?.request(req.params.id);
     return result;
   });
+  // The time on a finished attempt can be corrected afterwards; null means unknown.
+  app.patch<{ Params: { id: string } }>('/api/attempts/:id/time', (req) => {
+    const b = z.object({ version, activeSeconds: seconds }).strict().parse(req.body);
+    return transaction(db, () => {
+      const a = getAttempt(db, req.params.id);
+      checkVersion(a, b.version);
+      if (a.status !== 'completed') throw conflict('Finish the attempt before editing its time');
+      update(db, 'attempts', a.id, { activeSeconds: b.activeSeconds, version: a.version + 1 });
+      return attemptView(getAttempt(db, a.id));
+    });
+  });
   app.get('/api/reviews', () => reviewTargets(db));
   app.patch<{ Params: { id: string } }>('/api/reviews/:id', (req) => {
     const b = z

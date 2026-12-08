@@ -1,8 +1,12 @@
 import { enumLabel, helpLabel } from '../../lib/labels';
-import { Check, CircleDashed, History, X } from 'lucide-react';
+import { Check, CircleDashed, History, Timer, Trash2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import type { Attempt } from '../../../shared/contracts';
-import { dateLabel, duration } from '../../components/ui';
+import { api } from '../../app/api';
+import { dateLabel, duration, ErrorNotice, Field, Icon, useAction } from '../../components/ui';
 import { EmptyState, IconTile, ToneBadge } from '../../components/kit';
 
 const outcomeLook = (outcome: string | null) =>
@@ -14,7 +18,84 @@ const outcomeLook = (outcome: string | null) =>
 
 const noteLabel = 'mb-1.5 text-[0.8125rem] font-medium text-muted-foreground';
 
+/** Deletes a finished attempt, after asking: nothing brings it back. */
+function DeleteAttemptButton({ attempt }: { attempt: Attempt }) {
+  const key = useRef(crypto.randomUUID());
+  const remove = useAction(() =>
+    api.send(`/attempts/${attempt.id}/delete`, 'POST', { version: attempt.version }, key.current),
+  );
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground"
+        disabled={remove.isPending}
+        onClick={() => {
+          if (
+            window.confirm(
+              'Delete this attempt? Its code, notes and tutor note are removed, and the topic scores it moved go back. If it is this question’s latest attempt, its scheduled review is removed too. This cannot be undone.',
+            )
+          )
+            remove.mutate();
+        }}
+      >
+        <Icon icon={Trash2} />
+        {remove.isPending ? 'Deleting…' : 'Delete'}
+      </Button>
+      <ErrorNotice error={remove.error} />
+    </>
+  );
+}
+
+/** Corrects the LeetCode time on a finished attempt; empty means unknown. */
+function EditTime({ attempt, close }: { attempt: Attempt; close: () => void }) {
+  const [value, setValue] = useState(
+    attempt.activeSeconds === null ? '' : duration(attempt.activeSeconds),
+  );
+  const save = useAction(() =>
+    api.send(`/attempts/${attempt.id}/time`, 'PATCH', {
+      version: attempt.version,
+      activeSeconds: value
+        ? value.split(':').reduce((total, part) => total * 60 + Number(part), 0)
+        : null,
+    }),
+  );
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(undefined, { onSuccess: close });
+      }}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="LeetCode time">
+          <Input
+            autoFocus
+            className="w-28"
+            placeholder="mm:ss"
+            pattern="[0-9]{1,4}:[0-5][0-9]"
+            title="Enter minutes and seconds, such as 9:53, or leave empty for unknown"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </Field>
+        <Button variant="outline" disabled={save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save time'}
+        </Button>
+        <Button type="button" variant="ghost" onClick={close}>
+          Cancel
+        </Button>
+      </div>
+      <ErrorNotice error={save.error} />
+    </form>
+  );
+}
+
 export function AttemptHistory({ items }: { items: Attempt[] }) {
+  const [editing, setEditing] = useState<string | null>(null);
   const ordered = [...items].sort(
     (a, b) =>
       (b.finishedAt ?? b.startedAt).localeCompare(a.finishedAt ?? a.startedAt) ||
@@ -45,9 +126,26 @@ export function AttemptHistory({ items }: { items: Attempt[] }) {
                     · {dateLabel(a.finishedAt ?? a.startedAt)}
                   </span>
                 </h3>
-                <Link className="text-[0.8125rem] font-medium" to={`/attempts/${a.id}`}>
-                  Open saved attempt
-                </Link>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link className="text-[0.8125rem] font-medium" to={`/attempts/${a.id}`}>
+                    Open saved attempt
+                  </Link>
+                  {a.status === 'completed' && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground"
+                        onClick={() => setEditing(editing === a.id ? null : a.id)}
+                      >
+                        <Icon icon={Timer} />
+                        Edit time
+                      </Button>
+                      <DeleteAttemptButton attempt={a} />
+                    </>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <ToneBadge tone={look.tone}>{enumLabel(a.outcome ?? a.status)}</ToneBadge>
@@ -59,6 +157,7 @@ export function AttemptHistory({ items }: { items: Attempt[] }) {
                   <ToneBadge key={label}>{enumLabel(label)}</ToneBadge>
                 ))}
               </div>
+              {editing === a.id && <EditTime attempt={a} close={() => setEditing(null)} />}
               <div className="mt-1.5 grid gap-5 rounded-2xl bg-muted px-[1.125rem] py-4 text-[0.9375rem] leading-relaxed @[40rem]:grid-cols-2 @[40rem]:gap-8">
                 <section className="min-w-0" aria-label="Attempt notes">
                   <h4 className={noteLabel}>Attempt notes</h4>

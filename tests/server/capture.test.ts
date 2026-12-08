@@ -59,6 +59,7 @@ it('saves a rated submission once as a completed attempt and puts the problem on
     submission('1001', 'struggled', '2026-12-01T08:55:00Z', {
       confidence: 2,
       notes: 'Forgot the complement lookup.',
+      activeSeconds: 593,
     }),
   );
   expect(first.statusCode).toBe(200);
@@ -78,7 +79,7 @@ it('saves a rated submission once as a completed attempt and puts the problem on
       notes: 'Forgot the complement lookup.',
       language: 'python',
       code: 'class Solution:\n    pass',
-      activeSeconds: null,
+      activeSeconds: 593,
       studyDate: '2026-12-01',
       evidence: 'near_transfer',
       nextReviewDate: '2026-12-02',
@@ -101,9 +102,10 @@ it('saves a rated submission once as a completed attempt and puts the problem on
     (await call('POST', '/api/capture', submission('1002', 'easy', '2026-12-02T08:00:00Z'))).json(),
   ).toMatchObject({ duplicate: false, nextReviewDate: '2026-12-05' });
   expect((await call('GET', '/api/dashboard', undefined, host)).json().dueReviews).toEqual([]);
-  // Confidence and notes are optional.
+  // Time, confidence and notes are optional.
   expect(readTables(app.tutorJobs.db).attempts[1]).toMatchObject({
     help: 'none',
+    activeSeconds: null,
     confidence: null,
     notes: '',
     evidence: 'retention',
