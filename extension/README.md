@@ -4,7 +4,7 @@ After an accepted LeetCode submission, this extension asks how it went and saves
 
 ## Set up
 
-1. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick this `extension` folder.
+1. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick this `extension` folder (from the project, or unzipped from the release page).
 2. In BloomCode, open **Settings → Browser capture** and copy the capture token.
 3. Click the extension's icon to open its options, paste the token and choose **Save and test**.
 

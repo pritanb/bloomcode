@@ -19,9 +19,10 @@ export function BrowserCapture() {
         comes back for review after 1, 3, 7 and 14 days.
       </p>
       <Help>
-        Load the <code>extension</code> folder of this project in Chrome (Extensions → Developer
-        mode → Load unpacked), open the extension’s options and paste this token. It can save a
-        capture and nothing else, and BloomCode must be open when you rate.
+        Load the <code>extension</code> folder in Chrome (Extensions → Developer mode → Load
+        unpacked), open the extension’s options and paste this token. The folder is in this project,
+        and as a ZIP on the release page. The token can save a capture and nothing else, and
+        BloomCode must be open when you rate.
       </Help>
       <div className="flex flex-wrap items-center gap-2">
         {token.data && <CopyButton text={token.data.token}>Copy capture token</CopyButton>}
