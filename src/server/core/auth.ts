@@ -33,6 +33,12 @@ export const tutorTokenFor = (dbPath: string) =>
     ? randomBytes(32).toString('hex')
     : loadToken(dirname(dbPath), 'tutor-token');
 
+/** The browser extension's credential: it can save a captured attempt and nothing else. */
+export const captureTokenFor = (dbPath: string) =>
+  dbPath === ':memory:'
+    ? randomBytes(32).toString('hex')
+    : loadToken(dirname(dbPath), 'capture-token');
+
 const safeEqual = (a: string, b: string) => {
   const left = Buffer.from(a),
     right = Buffer.from(b);
@@ -46,20 +52,29 @@ const SESSION_MS = 86400000;
 const PUBLIC_PATHS = ['/health', '/api/session'];
 /** Bulk data operations are for local tools holding the bearer token, never the browser. */
 const BEARER_ONLY_PATHS = ['/api/import', '/api/backup'];
+const CAPTURE_PATH = '/api/capture';
 
 /**
  * Every request must arrive over loopback with a matching Host/Origin. After
  * that, callers authenticate with either the bearer token (CLI, MCP) or a
- * browser session cookie from /api/session plus a CSRF header on mutations.
+ * browser session cookie from /api/session plus a CSRF header on mutations. The
+ * browser extension is the one caller from another origin: its own token, one path.
  */
 export async function registerLocalAuth(
   app: FastifyInstance,
   {
     token,
     tutorToken,
+    captureToken,
     clock,
     serveStatic,
-  }: { token: string; tutorToken: string; clock: () => Date; serveStatic?: boolean | string },
+  }: {
+    token: string;
+    tutorToken: string;
+    captureToken: string;
+    clock: () => Date;
+    serveStatic?: boolean | string;
+  },
 ) {
   const sessions = new Map<string, { csrf: string; expires: number }>();
   await app.register(cookie);
@@ -75,7 +90,14 @@ export async function registerLocalAuth(
       throw new ApiError(403, 'HOST', 'Host port must match the listening port');
     if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip))
       throw new ApiError(403, 'LOOPBACK', 'Loopback connections only');
-    if (req.headers.origin && req.headers.origin !== `http://${host}`)
+    const capturing =
+      path === CAPTURE_PATH && bearerMatches(req.headers.authorization, captureToken);
+    const origin = req.headers.origin;
+    if (
+      origin &&
+      origin !== `http://${host}` &&
+      !(capturing && /^chrome-extension:\/\/[a-p]{32}$/.test(origin))
+    )
       throw new ApiError(403, 'ORIGIN', 'Same origin required');
 
     const isWebAsset =
@@ -103,6 +125,11 @@ export async function registerLocalAuth(
             ['/api/insights/retrieve', '/api/study-list/preview'].includes(path);
       if (!allowed)
         throw new ApiError(403, 'TUTOR_SCOPE', 'This tutor credential cannot perform that action');
+      return;
+    }
+    if (bearerMatches(req.headers.authorization, captureToken)) {
+      if (!capturing || !['GET', 'POST'].includes(req.method))
+        throw new ApiError(403, 'CAPTURE_SCOPE', 'This credential can only save a capture');
       return;
     }
     if (bearerMatches(req.headers.authorization, token)) return;

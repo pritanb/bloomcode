@@ -30,8 +30,8 @@ import type {
   Attempt,
   Dashboard as DashboardData,
   DailyPlan,
+  DueReview,
   PlanItem,
-  ReviewTarget,
   WeeklyRecap as Recap,
 } from '../../../shared/contracts';
 import { api } from '../../app/api';
@@ -344,6 +344,68 @@ function PlanList({
   );
 }
 
+function ReviewActions({ review }: { review: DueReview }) {
+  const navigate = useNavigate();
+  const start = useAction(async () => {
+    const attempt = await api.send<Attempt>('/attempts', 'POST', {
+      problemId: review.problemId,
+      context: 'review',
+    });
+    navigate(`/attempts/${attempt.id}`);
+  });
+  return (
+    <>
+      <div className={cn(actionRow, 'mt-1')}>
+        {review.attemptId ? (
+          <Button asChild size="sm">
+            <Link to={`/attempts/${review.attemptId}`}>Resume attempt</Link>
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={start.isPending}
+            onClick={() => start.mutate()}
+          >
+            Start attempt
+          </Button>
+        )}
+        <Button asChild variant="ghost" size="sm">
+          <a href={review.url} target="_blank" rel="noreferrer">
+            Open on LeetCode
+          </a>
+        </Button>
+      </div>
+      <ErrorNotice error={start.error} />
+    </>
+  );
+}
+
+/** Problems due again today. Each comes back as itself, apart from the day's new questions. */
+function ReviewQueue({ reviews, today }: { reviews: DueReview[]; today: string }) {
+  return reviews.length ? (
+    <List className="-mt-2">
+      {reviews.map((review) => (
+        <ListRow
+          key={review.id}
+          className="py-2.5"
+          title={<span className="wrap-anywhere">{review.title}</span>}
+          to={`/library/${review.problemId}`}
+          trailing={<RatingChip rating={review.rating} />}
+          meta={`${review.due < today ? `Due since ${dateLabel(review.due)}` : 'Due today'} · last practised ${dateLabel(review.lastAttemptAt)}`}
+        >
+          <ReviewActions review={review} />
+        </ListRow>
+      ))}
+    </List>
+  ) : (
+    <p className="text-[0.8125rem] text-muted-foreground">
+      Nothing due today. A problem you rate in the browser extension, or finish here, comes back
+      after 1, 3, 7 and 14 days.
+    </p>
+  );
+}
+
 // Consecutive study days ending today (or yesterday, so an unfinished day keeps the streak).
 function currentStreak(activity: ActivityDay[]) {
   const days = [...activity].sort((a, b) => b.date.localeCompare(a.date));
@@ -394,9 +456,9 @@ export function Dashboard() {
     queryFn: async () => {
       await api.send('/daily-plan/ensure', 'POST', {});
       const dashboard = await api.get<DashboardData>('/dashboard');
-      // A running pre-workspace backend can serve newly built static assets.
-      // Reject its older payload before the activity card tries to render it.
-      if (!Array.isArray(dashboard.activity)) {
+      // A backend started before an update can serve the newer interface.
+      // Reject its older payload before the cards try to render it.
+      if (!Array.isArray(dashboard.activity) || !Array.isArray(dashboard.dueReviews)) {
         throw new Error('The local server is out of date. Stop it and launch BloomCode again.');
       }
       return dashboard;
@@ -405,10 +467,6 @@ export function Dashboard() {
   });
   const bloom = useBloomPlan();
   const recap = useQuery({ queryKey: ['recap', 'desk'], queryFn: () => api.get<Recap>('/recap') });
-  const reviews = useQuery({
-    queryKey: ['reviews'],
-    queryFn: () => api.get<ReviewTarget[]>('/reviews'),
-  });
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
   const d = query.data;
@@ -424,9 +482,7 @@ export function Dashboard() {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: d.settings.timezone }).format(
     new Date(),
   );
-  const due = (reviews.data ?? []).filter(
-    (review) => review.action !== 'none' && review.effectiveDate && review.effectiveDate <= today,
-  ).length;
+  const due = d.dueReviews.length;
   const perDay = d.settings.questionsPerDay ?? d.settings.primaryCount + d.settings.optionalCount;
   const pending = <span className="text-muted-foreground">–</span>;
   // Each column scrolls on its own when the window is short; the last card takes the spare height.
@@ -436,11 +492,13 @@ export function Dashboard() {
     <>
       <PageHeader
         title={greeting()}
-        description={
-          total
-            ? `${Math.max(0, total - completed)} of ${total} questions left today · ${dateLabel(d.plan?.date ?? null)}`
-            : dateLabel(d.plan?.date ?? null)
-        }
+        description={[
+          total && `${Math.max(0, total - completed)} of ${total} new questions left`,
+          due && `${due} ${due === 1 ? 'review' : 'reviews'} due`,
+          dateLabel(d.plan?.date ?? null),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <>
             <Button variant="outline" onClick={() => openTutor()}>
@@ -459,7 +517,7 @@ export function Dashboard() {
         <div className={statRow}>
           <StatTile
             className={statTile}
-            label="Today's plan"
+            label="New questions"
             icon={Target}
             tone="solid"
             value={completed}
@@ -468,7 +526,7 @@ export function Dashboard() {
           >
             {total > 0 && (
               <Meter
-                label="Today's plan progress"
+                label="New questions progress"
                 valueText={`${completed} of ${total} questions done`}
                 value={completed}
                 max={total}
@@ -503,17 +561,20 @@ export function Dashboard() {
           />
           <StatTile
             className={statTile}
-            label="Checks due"
+            label="Reviews due"
             icon={CalendarClock}
             tone="amber"
-            value={reviews.data ? due : pending}
-            sub={reviews.data ? (due ? 'Bloom adds them to your plan' : 'None due') : ' '}
+            value={due}
+            sub={due ? 'The same problems, again' : 'None due'}
           />
         </div>
         <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
           <ScrollRegion className={column}>
+            <Panel title="Reviews due" icon={CalendarClock} meta={String(due)} className="gap-3">
+              <ReviewQueue reviews={d.dueReviews} today={today} />
+            </Panel>
             <Panel
-              title="Today's plan"
+              title="New questions"
               icon={Target}
               meta={`${completed}/${total}`}
               className="gap-3"
@@ -573,7 +634,7 @@ export function Dashboard() {
                 <EmptyState
                   icon={ListChecks}
                   title="No questions at your level yet"
-                  description="Questions come from the LeetCode problem bank, chosen for your level in each topic. Download it in Settings, or wait for checks to come due."
+                  description="Questions come from the LeetCode problem bank, chosen for your level in each topic. Download it in Settings."
                   action={
                     <>
                       <Button asChild>

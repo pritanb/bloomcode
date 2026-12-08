@@ -24,8 +24,9 @@ Solve on LeetCode, then record your result in BloomCode. The app stores your cod
 
 |                        | What you can do                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Daily practice**     | Bloom plans each day at your level in each topic, and brings ideas back as new problems instead of repeats.            |
+| **Daily practice**     | Problems you struggled with come back for review after 1, 3, 7 and 14 days, beside new questions at your level.        |
 | **Practice workspace** | Save code, notes, outcomes, help usage, and reflections with automatic draft saving.                                   |
+| **Browser capture**    | Rate an accepted LeetCode submission in Chrome and it is saved with your code and scheduled for review.                |
 | **Progress tracking**  | Follow topic scores, compare previous attempts, and revisit mistake and pattern notebooks.                             |
 | **Bloom AI tutor**     | Discuss your work from anywhere in the app, get guided coaching, and resume conversations.                             |
 | **Learning Insights**  | Identify supported learning patterns and turn them into targeted exercises with success checks.                        |
@@ -60,7 +61,7 @@ The system distinguishes repeated attempts at one problem from difficulties acro
 
 After an attempt, get feedback on your submitted solution, complexity, and areas to improve. Topic recommendations use recorded scores, recent outcomes, help usage, and score movements to suggest where to focus.
 
-Bloom also plans each day. Every LeetCode problem has a rating, and each topic has a level that rises or falls with your results (time, help, first-try acceptance and confidence). Bloom picks popular problems near your level, weakest topics first. Instead of repeating a problem you solved, it later checks the idea with a different problem and hides the topic, so you practise spotting the approach rather than recalling a solution.
+Bloom also plans each day. Every LeetCode problem has a rating, and each topic has a level that rises or falls with your results (time, help, first-try acceptance and confidence). Bloom picks popular new problems near your level, weakest topics first. Reviews are separate: a problem you practised comes back as itself after 1, 3, 7 and 14 days, and a struggle restarts it at 1 day.
 
 **AI is optional.** Practice tracking, saving, scoring, and scheduling work without it. AI feedback can be incomplete or mistaken, and source verification does not prove that a diagnosis is correct.
 
@@ -184,7 +185,7 @@ Read [Contributing](CONTRIBUTING.md) and the [testing guide](docs/testing.md) fo
 | [Tutor integration](docs/tutor-integration.md)      | Codex configuration and external MCP clients.                   |
 | [Learning Insights](docs/learning-insights.md)      | Evidence, local retrieval, corrections, and analysis lifecycle. |
 | [Architecture](docs/architecture/README.md)         | Platform and AI diagrams with editable source.                  |
-| [Question packs and extensions](docs/extensions.md) | Custom lists, data packs, and integrations.                     |
+| [Question packs and extensions](docs/extensions.md) | Custom lists, data packs, browser capture and integrations.     |
 | [Operations](docs/operations.md)                    | Workspaces, backups, and restoring data.                        |
 
 ## About the project

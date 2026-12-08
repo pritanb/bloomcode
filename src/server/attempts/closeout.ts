@@ -9,7 +9,7 @@ import { applyAutoScore } from '../scoring/auto-score.js';
 import { idempotent } from '../db/idempotency.js';
 import type { AutoReviewQueue } from './auto-review-queue.js';
 import { outcome, help, seconds } from './attempt-model.js';
-import { recommendation, reviewTargets, updateTarget } from './review-schedule.js';
+import { recommendation, reviewTargets, scheduleNext, updateTarget } from './review-schedule.js';
 export function registerCloseout(
   app: FastifyInstance,
   db: Db,
@@ -42,23 +42,26 @@ export function registerCloseout(
         checkVersion(a, b.version);
         if (a.status === 'completed') throw conflict('Attempt already completed');
         const { reviewDate: _date, reviewAction: _action, requestReview: _review, ...answer } = b;
-        const r = recommendation({ ...a, ...answer });
         const choice = { action: b.reviewAction ?? 'recommended', date: b.reviewDate };
         const reviewOf = a.planItemId ? getItem(db, a.planItemId).reviewOf : null;
         let target;
         if (reviewOf) {
-          // A check of an earlier problem's idea: that idea's schedule moves on, and this
-          // problem gets none of its own. Two solo solves two weeks apart retire the idea.
+          // A plan item from before reviews returned the problem itself: it checks an earlier
+          // problem's idea, so that idea's schedule moves on and this problem gets none.
           const [idea] = reviewTargets(db, 'WHERE r.problemId = ?', reviewOf);
+          const r = recommendation({ ...a, ...answer }, idea?.stage);
           // A hand-set date that came due has been served by this check: back to the schedule.
           if (idea && ['manual', 'snooze'].includes(idea.action) && choice.action === 'recommended')
             update(db, 'review_targets', idea.id, { action: 'recommended' });
-          target =
-            idea?.stage === 'mixed' && r.stage === 'mixed' && choice.action === 'recommended'
-              ? updateTarget(db, reviewOf, null, 'retired', { action: 'none' })
-              : updateTarget(db, reviewOf, r.date, r.stage, choice);
+          target = updateTarget(
+            db,
+            reviewOf,
+            r.date,
+            r.stage,
+            r.date === null && choice.action === 'recommended' ? { action: 'none' } : choice,
+          );
           updateTarget(db, a.problemId, null, 'covered', { action: 'none' });
-        } else target = updateTarget(db, a.problemId, r.date, r.stage, choice);
+        } else target = scheduleNext(db, { ...a, ...answer }, choice);
         update(db, 'attempts', a.id, {
           ...answer,
           version: a.version + 1,

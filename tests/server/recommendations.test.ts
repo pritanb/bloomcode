@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// The built-in plan (tutor off): due checks, then the weakest topics. Never a list.
+// The built-in plan (tutor off): the weakest topics, never a list. Due reviews stand apart.
 const apps: Awaited<ReturnType<typeof createApp>>[] = [];
 type Item = {
   id: string;
@@ -148,91 +148,91 @@ it('plans the weakest topics first, one problem each, never above target or alre
   for (const never of ['graph-hard', 'done-before', 'untagged']) expect(all).not.toContain(never);
 });
 
-it('brings an idea back as a different problem: a repair after a struggle, practice later, then retires it', async () => {
+it('brings a problem back as itself on the 1, 3, 7 and 14 day ladder, apart from the plan', async () => {
   const { request, ids, ensure, practise, target, at } = await fixture();
   await request('PATCH', '/api/settings', { questionsPerDay: 3 });
-  // Day 1: a struggle in Arrays & Hashing, a hinted solve in Two Pointers.
+  const solo = { outcome: 'solved', help: 'none', activeSeconds: 300, confidence: 5 };
+  const due = async () =>
+    ((await request('GET', '/api/dashboard')).json().dueReviews as { title: string }[]).map(
+      (r) => r.title,
+    );
+  // Day 1: a struggle, a hinted solve and a clean first solve.
   await practise(ids.get('ah-a')!, { outcome: 'not_solved', help: 'major', activeSeconds: 900 });
   await practise(ids.get('tp-a')!, { outcome: 'solved', help: 'small', activeSeconds: 600 });
+  await practise(ids.get('tp-b')!, solo);
   expect(await target(ids.get('ah-a')!)).toMatchObject({
     stage: 'repair',
     effectiveDate: '2026-09-17',
   });
-
-  // Day 2: the struggle comes back as easier practice from the same topic, not the problem.
-  at('2026-09-17T01:00:00Z');
-  const day2 = await ensure();
-  expect(day2.items[0]).toMatchObject({
-    title: 'ah-b',
-    reviewOf: ids.get('ah-a'),
-    reason: 'Arrays & Hashing · easier practice after ah-a',
-  });
-  expect(titles(day2.items)).not.toContain('ah-a');
-  expect(titles(day2.items)).not.toContain('tp-a');
-  await practise(
-    day2.items[0]!.problemId,
-    { outcome: 'solved', help: 'none', activeSeconds: 300, confidence: 5 },
-    day2.items[0]!.id,
-  );
-  // The repair moved the original idea on; the easier problem has no schedule of its own.
-  expect((await target(ids.get('ah-a')!)).stage).toBe('mixed');
-  expect((await target(ids.get('ah-b')!)).action).toBe('none');
-
-  // Day 4: the hinted solve's idea comes back as a different problem from its topic.
-  // (Hidden same-idea transfer checks need Bloom; the rules label this as topic practice.)
-  at('2026-09-19T01:00:00Z');
-  const day4 = await ensure();
-  const check = day4.items.find((i) => i.reviewOf === ids.get('tp-a'))!;
-  expect(check).toMatchObject({
-    reason: 'Two Pointers · practice after tp-a',
-    recommendationKind: 'topic',
-  });
-  expect(['tp-b', 'tp-c']).toContain(check.title);
-  const practised = await practise(
-    check.problemId,
-    { outcome: 'solved', help: 'none', activeSeconds: 300, confidence: 5 },
-    check.id,
-  );
-  expect(practised.evidence).toBe('near_transfer');
-  expect(await target(ids.get('tp-a')!)).toMatchObject({
+  expect(await target(ids.get('tp-a')!)).toMatchObject({ effectiveDate: '2026-09-19' });
+  expect(await target(ids.get('tp-b')!)).toMatchObject({
     stage: 'mixed',
-    effectiveDate: '2026-10-03',
+    effectiveDate: '2026-09-30',
+  });
+  expect(await due()).toEqual([]);
+
+  // Day 2: the struggle is due as the same problem. The plan holds only new questions.
+  at('2026-09-17T01:00:00Z');
+  expect(await due()).toEqual(['ah-a']);
+  const day2 = await ensure();
+  expect(titles(day2.items)).not.toContain('ah-a');
+  expect(day2.items.every((i) => i.reviewOf === null)).toBe(true);
+  // Each clean solve moves it one step up: 3, 7, then 14 days.
+  const review = async () => (await practiseAs('review', ids.get('ah-a')!, solo)).evidence;
+  const practiseAs = async (context: string, problemId: string, result: object) => {
+    const a = (await request('POST', '/api/attempts', { problemId, context })).json();
+    await request('POST', `/api/attempts/${a.id}/finish`, { version: a.version, ...result });
+    return a as { evidence: string };
+  };
+  expect(await review()).toBe('retention');
+  expect(await target(ids.get('ah-a')!)).toMatchObject({
+    stage: 'reconstruction',
+    effectiveDate: '2026-09-20',
+  });
+  expect(await due()).toEqual([]);
+  at('2026-09-20T01:00:00Z');
+  await review();
+  expect(await target(ids.get('ah-a')!)).toMatchObject({
+    stage: 'transfer',
+    effectiveDate: '2026-09-27',
+  });
+  at('2026-09-27T01:00:00Z');
+  await review();
+  expect(await target(ids.get('ah-a')!)).toMatchObject({
+    stage: 'mixed',
+    effectiveDate: '2026-10-11',
   });
 
-  // Two weeks later another solo solve of the same idea retires it.
-  at('2026-10-03T01:00:00Z');
-  const later = await ensure();
-  const second = later.items.find((i) => i.reviewOf === ids.get('tp-a'))!;
-  expect(second.problemId).not.toBe(check.problemId);
-  await practise(
-    second.problemId,
-    { outcome: 'solved', help: 'none', activeSeconds: 300, confidence: 5 },
-    second.id,
-  );
-  expect(await target(ids.get('tp-a')!)).toMatchObject({ stage: 'retired', action: 'none' });
-});
+  // A struggle on the way restarts it at one day.
+  at('2026-10-11T01:00:00Z');
+  await practiseAs('review', ids.get('ah-a')!, {
+    outcome: 'solved',
+    help: 'solution',
+    activeSeconds: 900,
+  });
+  expect(await target(ids.get('ah-a')!)).toMatchObject({
+    stage: 'repair',
+    effectiveDate: '2026-10-12',
+  });
 
-it('a confirmed plan change that keeps a repair or check keeps what it was checking', async () => {
-  const { request, ids, ensure, practise, at } = await fixture();
-  await request('PATCH', '/api/settings', { questionsPerDay: 3 });
-  await practise(ids.get('ah-a')!, { outcome: 'not_solved', help: 'major', activeSeconds: 900 });
-  at('2026-09-17T01:00:00Z');
-  const repair = (await ensure()).items.find((i) => i.reviewOf === ids.get('ah-a'))!;
-  const changed = (
-    await request('POST', '/api/daily-plan/changes', {
-      change: {
-        mode: 'replace',
-        items: [
-          { problemId: ids.get('ah-c'), title: 'ah-c', reason: 'Another step' },
-          { problemId: repair.problemId, title: repair.title, reason: 'Keep this one' },
-        ],
-      },
-      sourceConversation: 'chat',
-    })
-  ).json();
-  const kept = changed.plan.items.find((i: Item) => i.problemId === repair.problemId);
-  expect(kept).toMatchObject({ reviewOf: ids.get('ah-a'), reason: 'Keep this one' });
-  expect(changed.plan.items.find((i: Item) => i.title === 'ah-c').reviewOf).toBeNull();
+  // A clean solve at the 14-day step ends the reviews, until a later struggle restarts them.
+  await practiseAs('review', ids.get('tp-b')!, solo);
+  expect(await target(ids.get('tp-b')!)).toMatchObject({
+    stage: 'retired',
+    action: 'none',
+    effectiveDate: null,
+  });
+  expect(await due()).not.toContain('tp-b');
+  await practiseAs('review', ids.get('tp-b')!, {
+    outcome: 'not_solved',
+    help: 'none',
+    activeSeconds: 900,
+  });
+  expect(await target(ids.get('tp-b')!)).toMatchObject({
+    stage: 'repair',
+    action: 'recommended',
+    effectiveDate: '2026-10-12',
+  });
 });
 
 it('rebuilds only unstarted items with a version guard and preserves all saved work', async () => {
