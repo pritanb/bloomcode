@@ -22,7 +22,9 @@ Submit on LeetCode as usual. When an accepted result opens, a small card appears
 | Easy, review again | Solved alone                          | One step further: 3, 7, then 14 days     |
 | Skip               | Nothing                               |                                          |
 
-Above those choices you can set a confidence from 1 to 5 and write notes. Both are optional and are saved with the choice you click.
+Above those choices you can enter the time it took, set a confidence from 1 to 5 and write notes. All three are optional and are saved with the choice you click.
+
+If LeetCode's stopwatch in the top bar is running, the time is filled in from it; check it before you click. The stopwatch has no stable name on the page, so it is found by its look, and LeetCode may change that. You can always type the time as minutes:seconds, and correct it later in BloomCode (question page → **Edit time**).
 
 The more help you needed, the more reviews follow: a struggle is reviewed after 1, 3, 7 and 14 days, a hinted solve after 3, 7 and 14, and an easy one once after 14 days or not at all. A struggle at any point starts again at 1 day.
 
@@ -30,8 +32,8 @@ Each submission is asked about once, and only within 15 minutes of submitting, s
 
 ## What it reads and sends
 
-- From LeetCode, with your login: the submission's code, language, result and time, and the problem's title, difficulty and topics. It never submits or changes anything there.
-- To BloomCode on `127.0.0.1` only: that submission with your rating, confidence and notes. The capture token can save a capture and nothing else.
+- From LeetCode, with your login: the submission's code, language, result and time, the problem's title, difficulty and topics, and the stopwatch reading shown in the top bar. It never submits or changes anything there.
+- To BloomCode on `127.0.0.1` only: that submission with your rating, time, confidence and notes. The capture token can save a capture and nothing else.
 
 It relies on LeetCode's own page API (`submissionDetails` and `question`), which is not a public contract. If LeetCode changes it, the card stops appearing until `content.js` is updated; the browser console then shows a `BloomCode capture:` warning.
 

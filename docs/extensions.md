@@ -14,7 +14,7 @@ Version 1 holds metadata only: no attempts, scores, scripts or solved flags. An 
 
 ## Browser capture
 
-The Chrome extension in [`extension/`](../extension/README.md) saves a LeetCode submission to BloomCode. When you open a fresh accepted submission it asks how it went (Struggled, OK, or Easy with or without a review), and one click saves a completed attempt with your code and schedules the review. You can add a confidence from 1 to 5 and notes before you click. Skipping saves nothing. A question from today's plan that you solve this way is ticked off the plan.
+The Chrome extension in [`extension/`](../extension/README.md) saves a LeetCode submission to BloomCode. When you open a fresh accepted submission it asks how it went (Struggled, OK, or Easy with or without a review), and one click saves a completed attempt with your code and schedules the review. You can add the time taken (filled in from LeetCode's stopwatch when it is running), a confidence from 1 to 5 and notes before you click. Skipping saves nothing. A question from today's plan that you solve this way is ticked off the plan.
 
 The extension posts to `/api/capture` with its own credential, the `capture-token` file beside the database (copy it from Settings → Browser capture). That credential can save a capture and nothing else, and it is the only caller accepted from an extension origin. A submission is saved once: rating it again changes nothing.
 

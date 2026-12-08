@@ -51,7 +51,33 @@ const titleFromSlug = (slug) =>
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(' ');
 
+/**
+ * The time on LeetCode's own stopwatch in the top bar, in seconds, or null when it is not
+ * running. LeetCode gives it no stable name, so it is found by its look: a clock reading at
+ * the top of the page.
+ */
+function leetcodeTimer() {
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    if (!/\d/.test(node.nodeValue)) continue;
+    // The digits may sit in separate elements, so read a few levels up as well.
+    for (let el = node.parentElement, up = 0; el && up < 3; el = el.parentElement, up++) {
+      const match = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/.exec(el.textContent.replace(/\s/g, ''));
+      if (!match) continue;
+      const box = el.getBoundingClientRect();
+      if (!box.width || box.top < 0 || box.top > 100) break;
+      const seconds = Number(match[1] ?? 0) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+      if (seconds) return seconds;
+      break;
+    }
+  }
+  return null;
+}
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 async function consider(slug, id) {
+  // Read the timer first: it keeps running while the submission is looked up.
+  const timed = leetcodeTimer();
   const { rated = [] } = await chrome.storage.local.get('rated');
   if (rated.includes(id)) return;
   const details = await finishedSubmission(id);
@@ -74,6 +100,7 @@ async function consider(slug, id) {
     language: details.lang?.name ?? 'other',
     code: details.code ?? '',
     submittedAt: submittedAt.toISOString(),
+    timed,
   });
 }
 async function remember(id) {
@@ -93,11 +120,12 @@ const STYLE = `
   .scale { display: flex; gap: 6px; margin-bottom: 10px; }
   .scale button { flex: 1; width: auto; padding: 6px 0; text-align: center; }
   .scale button[aria-pressed='true'] { background: #1a1a1a; color: #fff; box-shadow: none; }
-  textarea { box-sizing: border-box; display: block; width: 100%; min-height: 56px; max-height: 160px;
-    margin: 0 0 10px; padding: 8px 10px; border: 0; border-radius: 10px; outline: 0; resize: vertical;
-    background: transparent; color: inherit; font: inherit; box-shadow: inset 0 0 0 1px #0000001f; }
-  textarea:focus-visible { box-shadow: inset 0 0 0 2px #1a1a1a; }
-  textarea::placeholder { color: #6b6b6b; }
+  textarea, input { box-sizing: border-box; display: block; width: 100%; margin: 0 0 10px;
+    padding: 8px 10px; border: 0; border-radius: 10px; outline: 0; background: transparent;
+    color: inherit; font: inherit; box-shadow: inset 0 0 0 1px #0000001f; }
+  textarea { min-height: 56px; max-height: 160px; resize: vertical; }
+  textarea:focus-visible, input:focus-visible { box-shadow: inset 0 0 0 2px #1a1a1a; }
+  textarea::placeholder, input::placeholder { color: #6b6b6b; }
   .choices { display: flex; flex-direction: column; gap: 6px; }
   button { all: unset; box-sizing: border-box; width: 100%; padding: 8px 10px; border-radius: 10px;
     cursor: pointer; box-shadow: inset 0 0 0 1px #0000001f; }
@@ -110,11 +138,11 @@ const STYLE = `
   .error { color: #b3261e; }
   @media (prefers-color-scheme: dark) {
     .card { background: #242424; color: #f2f2f2; box-shadow: 0 0 0 1px #ffffff26, 0 12px 32px #00000080; }
-    .brand, .label, button span, .quiet, textarea::placeholder { color: #a8a8a8; }
-    button, textarea { box-shadow: inset 0 0 0 1px #ffffff26; }
+    .brand, .label, button span, .quiet, textarea::placeholder, input::placeholder { color: #a8a8a8; }
+    button, textarea, input { box-shadow: inset 0 0 0 1px #ffffff26; }
     button:hover, button:focus-visible { background: #333; }
     .scale button[aria-pressed='true'] { background: #f2f2f2; color: #1a1a1a; box-shadow: none; }
-    textarea:focus-visible { box-shadow: inset 0 0 0 2px #f2f2f2; }
+    textarea:focus-visible, input:focus-visible { box-shadow: inset 0 0 0 2px #f2f2f2; }
     .quiet { box-shadow: none; }
     .error { color: #ff8a80; }
   }`;
@@ -133,10 +161,10 @@ const reviewDay = (date) =>
   });
 
 /**
- * The prompt: one click on a rating saves the submission, with the confidence and notes if
- * you filled them in first. Nothing is saved without that click.
+ * The prompt: one click on a rating saves the submission, with the time, confidence and notes
+ * if they are filled in first. Nothing is saved without that click.
  */
-function ask(capture) {
+function ask({ timed, ...capture }) {
   document.getElementById('bloomcode-capture')?.remove();
   const host = element('div');
   host.id = 'bloomcode-capture';
@@ -171,6 +199,13 @@ function ask(capture) {
     return button;
   });
   scale.append(...levels);
+  const time = element('input');
+  time.type = 'text';
+  time.inputMode = 'numeric';
+  time.placeholder = 'mm:ss';
+  time.maxLength = 7;
+  time.setAttribute('aria-label', 'LeetCode time, minutes and seconds');
+  if (timed) time.value = clock(timed);
   const notes = element('textarea');
   notes.rows = 2;
   notes.maxLength = 100000;
@@ -185,7 +220,14 @@ function ask(capture) {
     button.type = 'button';
     button.append(element('b', '', label), element('span', '', detail));
     button.addEventListener('click', async () => {
-      const fields = [...buttons, ...levels, notes];
+      const spent = /^(\d{1,4}):([0-5]\d)$/.exec(time.value.trim());
+      if (time.value.trim() && !spent) {
+        note.className = 'note error';
+        note.textContent = 'Enter the time as minutes:seconds, such as 9:53, or leave it empty.';
+        time.focus();
+        return;
+      }
+      const fields = [...buttons, ...levels, time, notes];
       for (const field of fields) field.disabled = true;
       note.className = 'note';
       note.textContent = 'Saving…';
@@ -194,6 +236,7 @@ function ask(capture) {
         ...capture,
         rating,
         ...(review === undefined ? {} : { review }),
+        ...(spent ? { activeSeconds: Number(spent[1]) * 60 + Number(spent[2]) } : {}),
         ...(confidence ? { confidence } : {}),
         ...(written ? { notes: written } : {}),
       };
@@ -227,6 +270,12 @@ function ask(capture) {
     close();
   });
   form.append(
+    element(
+      'div',
+      'label',
+      timed ? 'LeetCode time · read from its timer' : 'LeetCode time (optional)',
+    ),
+    time,
     element('div', 'label', 'Confidence (optional) · 1 low, 5 high'),
     scale,
     notes,

@@ -7,6 +7,7 @@ import { registerImport } from '../catalogue/import.js';
 import { registerAttempts } from '../attempts/attempts.js';
 import { registerAttemptSignals } from '../attempts/signals.js';
 import { registerCapture } from '../attempts/capture.js';
+import { registerAttemptDelete } from '../attempts/delete.js';
 import { registerTopics } from '../topics/topics.js';
 import { registerLearningGoals } from '../topics/learning-goals.js';
 import { registerTutorPreferences } from '../topics/tutor-preferences.js';
@@ -49,6 +50,7 @@ export function registerStudyRoutes(
   registerAttempts(app, db, clock);
   registerAttemptSignals(app, db, clock);
   registerCapture(app, db, clock, captureToken);
+  registerAttemptDelete(app, db);
   registerTopics(app, db);
   registerLearningGoals(app, db, clock);
   registerTutorPreferences(app, db, clock);

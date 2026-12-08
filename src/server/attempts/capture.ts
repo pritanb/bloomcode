@@ -9,7 +9,7 @@ import { readSettings } from '../db/settings.js';
 import { addProblem, name } from '../catalogue/problem-model.js';
 import { completeAssignment, findPlan } from '../plans/plan-model.js';
 import { applyAutoScore } from '../scoring/auto-score.js';
-import { getAttempt, studyDate } from './attempt-model.js';
+import { getAttempt, seconds, studyDate } from './attempt-model.js';
 import { addDays, reviewTargets, scheduleNext, updateTarget } from './review-schedule.js';
 
 /** What each rating records as the help used; the extension shows the same wording. */
@@ -40,6 +40,8 @@ const capture = z
     rating: z.enum(['struggled', 'ok', 'easy']),
     confidence: z.number().int().min(1).max(5).nullable().optional(),
     notes: z.string().max(100000).optional(),
+    /** The time on LeetCode's timer, when the learner ran it or typed one in. */
+    activeSeconds: seconds.optional(),
     /** The learner's own word on whether the problem comes back; left out, the ladder decides. */
     review: z.boolean().optional(),
   })
@@ -108,8 +110,9 @@ export function registerCapture(
         help: HELP[b.rating],
         confidence: b.confidence ?? null,
         notes: b.notes ?? '',
-        // Time spent is unknown: the extension sees the submission, not the work before it.
-        activeSeconds: null,
+        // Unknown unless the card passed a time on: the extension sees the submission, not
+        // the work before it.
+        activeSeconds: b.activeSeconds ?? null,
         startedAt: at,
         finishedAt: at,
         studyDate: day,
